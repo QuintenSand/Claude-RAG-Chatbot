@@ -89,7 +89,12 @@ with st.sidebar:
     if uploaded_files:
         for file in uploaded_files:
             if file.name not in st.session_state.uploaded_files:
-                with st.spinner(f"Processing {file.name}..."):
+                spinner_msg = (
+                    f"Loading embedding model & processing {file.name}..."
+                    if st.session_state.vector_store.is_empty
+                    else f"Processing {file.name}..."
+                )
+                with st.spinner(spinner_msg):
                     file_bytes = file.read()
                     chunks = parse_uploaded_file(file_bytes, file.name)
                     st.session_state.vector_store.add_chunks(chunks)

@@ -16,10 +16,19 @@ class VectorStore:
     """FAISS-based vector store for document chunks."""
 
     def __init__(self, model_name: str = DEFAULT_MODEL):
-        self.model = SentenceTransformer(model_name)
-        self.dimension = self.model.get_sentence_embedding_dimension()
+        self.model_name = model_name
+        self._model: SentenceTransformer | None = None
+        self.dimension: int | None = None
         self.index: faiss.IndexFlatIP | None = None
         self.chunks: list[TextChunk] = []
+
+    @property
+    def model(self) -> SentenceTransformer:
+        """Lazy-load the embedding model on first use."""
+        if self._model is None:
+            self._model = SentenceTransformer(self.model_name)
+            self.dimension = self._model.get_sentence_embedding_dimension()
+        return self._model
 
     def add_chunks(self, chunks: list[TextChunk]) -> None:
         """Embed and index a list of text chunks."""
@@ -27,11 +36,12 @@ class VectorStore:
             return
 
         texts = [c.text for c in chunks]
+        # Accessing self.model triggers lazy load if needed
         embeddings = self.model.encode(texts, normalize_embeddings=True)
         embeddings = np.array(embeddings, dtype=np.float32)
 
         if self.index is None:
-            self.index = faiss.IndexFlatIP(self.dimension)
+            self.index = faiss.IndexFlatIP(embeddings.shape[1])
 
         self.index.add(embeddings)
         self.chunks.extend(chunks)
