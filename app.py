@@ -56,8 +56,8 @@ with st.sidebar:
     if provider_type == "ollama":
         ollama_model = st.text_input(
             "Ollama Model",
-            value="mistral",
-            help="Model name as shown by `ollama list` (e.g. mistral, llama3, phi3).",
+            value="phi3:mini",
+            help="Model name as shown by `ollama list` (e.g. phi3:mini, mistral, gemma:2b).",
         )
         api_key = ""
     else:
@@ -72,7 +72,7 @@ with st.sidebar:
         "Context chunks (top-k)",
         min_value=1,
         max_value=15,
-        value=5,
+        value=3,
         help="Number of most-relevant text chunks to include as context.",
     )
 
