@@ -1,15 +1,15 @@
 """
-Embedding and vector store module using sentence-transformers and FAISS.
+Embedding and vector store module using fastembed (ONNX) and FAISS.
 Handles indexing document chunks and retrieving relevant context.
 """
 
 import numpy as np
 import faiss
-from sentence_transformers import SentenceTransformer
+from fastembed import TextEmbedding
 from document_parser import TextChunk
 
-# Use a small, fast model that runs well on CPU
-DEFAULT_MODEL = "all-MiniLM-L6-v2"
+# Small, fast ONNX model — same quality as sentence-transformers but no PyTorch needed
+DEFAULT_MODEL = "BAAI/bge-small-en-v1.5"
 
 
 class VectorStore:
@@ -17,18 +17,25 @@ class VectorStore:
 
     def __init__(self, model_name: str = DEFAULT_MODEL):
         self.model_name = model_name
-        self._model: SentenceTransformer | None = None
-        self.dimension: int | None = None
+        self._model: TextEmbedding | None = None
         self.index: faiss.IndexFlatIP | None = None
         self.chunks: list[TextChunk] = []
 
     @property
-    def model(self) -> SentenceTransformer:
+    def model(self) -> TextEmbedding:
         """Lazy-load the embedding model on first use."""
         if self._model is None:
-            self._model = SentenceTransformer(self.model_name)
-            self.dimension = self._model.get_sentence_embedding_dimension()
+            self._model = TextEmbedding(model_name=self.model_name)
         return self._model
+
+    def _embed(self, texts: list[str]) -> np.ndarray:
+        """Embed a list of texts and return normalized vectors."""
+        embeddings = list(self.model.embed(texts))
+        arr = np.array(embeddings, dtype=np.float32)
+        # Normalize for cosine similarity via inner product
+        norms = np.linalg.norm(arr, axis=1, keepdims=True)
+        norms[norms == 0] = 1
+        return arr / norms
 
     def add_chunks(self, chunks: list[TextChunk]) -> None:
         """Embed and index a list of text chunks."""
@@ -36,9 +43,7 @@ class VectorStore:
             return
 
         texts = [c.text for c in chunks]
-        # Accessing self.model triggers lazy load if needed
-        embeddings = self.model.encode(texts, normalize_embeddings=True)
-        embeddings = np.array(embeddings, dtype=np.float32)
+        embeddings = self._embed(texts)
 
         if self.index is None:
             self.index = faiss.IndexFlatIP(embeddings.shape[1])
@@ -60,10 +65,7 @@ class VectorStore:
         if self.index is None or len(self.chunks) == 0:
             return []
 
-        query_embedding = self.model.encode(
-            [query], normalize_embeddings=True
-        )
-        query_embedding = np.array(query_embedding, dtype=np.float32)
+        query_embedding = self._embed([query])
 
         k = min(top_k, len(self.chunks))
         scores, indices = self.index.search(query_embedding, k)
