@@ -120,7 +120,7 @@ with st.sidebar:
 st.title("📄 RAG Chatbot")
 
 if st.session_state.vector_store.is_empty:
-    st.info("Upload a PDF or HTML file in the sidebar to get started.")
+    st.info("Upload een PDF- of HTML-bestand via de zijbalk om te beginnen.")
 
 # Display chat history
 for msg in st.session_state.messages:
@@ -128,14 +128,14 @@ for msg in st.session_state.messages:
         st.markdown(msg["content"])
 
 # Chat input
-if question := st.chat_input("Ask a question about your documents..."):
+if question := st.chat_input("Stel een vraag over je documenten..."):
     # Show user message
     st.session_state.messages.append({"role": "user", "content": question})
     with st.chat_message("user"):
         st.markdown(question)
 
     if st.session_state.vector_store.is_empty:
-        response = "Please upload a document first so I have something to search through."
+        response = "Upload eerst een document zodat ik iets heb om in te zoeken."
         st.session_state.messages.append({"role": "assistant", "content": response})
         with st.chat_message("assistant"):
             st.markdown(response)
@@ -143,15 +143,19 @@ if question := st.chat_input("Ask a question about your documents..."):
         # Retrieve relevant chunks
         results = st.session_state.vector_store.search(question, top_k=top_k)
 
-        # Build context string from retrieved chunks
+        # Build numbered context string for source attribution
         context_parts = []
         sources = []
-        for chunk, score in results:
-            page_info = f" (page {chunk.page})" if chunk.page else ""
-            context_parts.append(chunk.text)
-            source_label = f"{chunk.source}{page_info} — relevance: {score:.2f}"
-            if source_label not in sources:
-                sources.append(source_label)
+        for i, (chunk, score) in enumerate(results, 1):
+            page_info = f", pagina {chunk.page}" if chunk.page else ""
+            context_parts.append(f"[{i}] {chunk.text}")
+            sources.append({
+                "num": i,
+                "file": chunk.source,
+                "page": chunk.page,
+                "score": score,
+                "preview": chunk.text[:150].replace("\n", " "),
+            })
 
         context = "\n\n---\n\n".join(context_parts)
 
@@ -172,22 +176,35 @@ if question := st.chat_input("Ask a question about your documents..."):
                 error_msg = str(e)
                 if "ollama" in error_msg.lower() or "connection" in error_msg.lower():
                     response_text = (
-                        "Could not connect to Ollama. Make sure it's running "
-                        "(`ollama serve`) and you've pulled a model "
+                        "Kan geen verbinding maken met Ollama. Zorg dat het draait "
+                        "(`ollama serve`) en dat je een model hebt gedownload "
                         "(`ollama pull mistral`).\n\n"
-                        "Or switch to the **Anthropic** provider in the sidebar."
+                        "Of schakel over naar **Anthropic** in de zijbalk."
                     )
                 else:
-                    response_text = f"Error generating response: {error_msg}"
+                    response_text = f"Fout bij het genereren van antwoord: {error_msg}"
                 st.markdown(response_text)
 
-            # Show sources
+            # Always show sources so the user can verify
             if sources:
-                with st.expander("Sources", expanded=False):
-                    for src in sources:
-                        st.caption(f"📎 {src}")
+                st.divider()
+                st.markdown("**Bronnen:**")
+                for src in sources:
+                    page_info = f", pagina {src['page']}" if src['page'] else ""
+                    st.caption(
+                        f"**[{src['num']}]** {src['file']}{page_info} "
+                        f"(relevantie: {src['score']:.2f}) — "
+                        f"*\"{src['preview']}...\"*"
+                    )
+
+        # Store response with sources for chat history
+        sources_text = "\n\n---\n**Bronnen:**\n" + "\n".join(
+            f"**[{s['num']}]** {s['file']}"
+            + (f", pagina {s['page']}" if s['page'] else "")
+            for s in sources
+        ) if sources else ""
 
         st.session_state.messages.append({
             "role": "assistant",
-            "content": response_text,
+            "content": response_text + sources_text,
         })

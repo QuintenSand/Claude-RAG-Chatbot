@@ -24,25 +24,25 @@ class LLMProvider(ABC):
         ...
 
 
-SYSTEM_PROMPT = """You are a helpful assistant that answers questions based on the provided document context.
+SYSTEM_PROMPT = """Je bent een behulpzame assistent die vragen beantwoordt op basis van de aangeleverde documentcontext. Je beheerst zowel Nederlands als Engels.
 
-Rules:
-- Answer ONLY based on the provided context. If the context doesn't contain enough information, say so.
-- Be concise and direct.
-- If you quote from the context, indicate which part you're referencing.
-- Do not make up information that isn't in the context."""
+Regels:
+- Beantwoord UITSLUITEND op basis van de aangeleverde context. Verzin geen informatie.
+- Als het antwoord niet (of niet volledig) in de context staat, zeg dat dan eerlijk: "Op basis van de aangeleverde documenten kan ik dit niet beantwoorden."
+- Verwijs ALTIJD naar je bronnen. Elk contextfragment is genummerd [1], [2], etc. Gebruik deze nummers in je antwoord om aan te geven waar de informatie vandaan komt.
+- Antwoord in dezelfde taal als de vraag (Nederlands of Engels).
+- Wees beknopt en direct."""
 
 
 def build_rag_prompt(question: str, context: str) -> str:
-    """Build the RAG prompt with retrieved context."""
-    return f"""Context from the uploaded document(s):
----
+    """Build the RAG prompt with numbered context chunks for source attribution."""
+    return f"""Context uit de geüploade documenten:
+
 {context}
----
 
-Question: {question}
+Vraag: {question}
 
-Answer based on the context above:"""
+Beantwoord de vraag op basis van de bovenstaande context. Verwijs naar de bronnummers [1], [2], etc. in je antwoord. Als de context onvoldoende informatie bevat, geef dat dan duidelijk aan."""
 
 
 class OllamaProvider(LLMProvider):

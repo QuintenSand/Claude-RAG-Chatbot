@@ -8,8 +8,8 @@ import faiss
 from fastembed import TextEmbedding
 from document_parser import TextChunk
 
-# Small, fast ONNX model — same quality as sentence-transformers but no PyTorch needed
-DEFAULT_MODEL = "BAAI/bge-small-en-v1.5"
+# Multilingual ONNX model — supports Dutch and 50+ other languages
+DEFAULT_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
 
 class VectorStore:
